@@ -1,0 +1,39 @@
+# ── Checkpoints (large .pt files, don't push to GitHub) ──
+out_smollm2_50m/
+test_run/
+*.pt
+*.ckpt
+
+# ── Python cache ──
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual environments ──
+venv/
+env/
+.env/
+.venv/
+
+# ── HuggingFace cache ──
+.cache/
+~/.cache/huggingface/
+
+# ── Jupyter / IDE ──
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# ── OS files ──
+.DS_Store
+Thumbs.db
+
+# ── Logs ──
+*.log
+wandb/
+runs/
+
+# ── Implementation plan (local only) ──
+implementation_plan.md

@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmolLM2 Inference</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --glass-bg: rgba(25, 30, 45, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --accent-color: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.15), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(236, 72, 153, 0.1), transparent 25%);
+            background-attachment: fixed;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            height: 90vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .header {
+            padding: 20px;
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #10b981;
+        }
+
+        .settings-toggle {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.9rem;
+        }
+
+        .settings-toggle:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-primary);
+        }
+
+        .settings-panel {
+            background: rgba(15, 20, 30, 0.9);
+            border-bottom: 1px solid var(--glass-border);
+            padding: 0 20px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease, padding 0.4s ease;
+            opacity: 0;
+        }
+
+        .settings-panel.open {
+            max-height: 300px;
+            padding: 20px;
+            opacity: 1;
+        }
+
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .setting-group label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+        }
+
+        .chat-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 15px 20px;
+            border-radius: 15px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            animation: fadeIn 0.3s ease forwards;
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        @keyframes fadeIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, var(--accent-color), #818cf8);
+            color: white;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .message.bot {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            border-bottom-left-radius: 4px;
+            white-space: pre-wrap;
+        }
+
+        .input-area {
+            padding: 20px;
+            border-top: 1px solid var(--glass-border);
+            background: rgba(10, 15, 25, 0.5);
+            display: flex;
+            gap: 15px;
+        }
+
+        textarea {
+            flex-grow: 1;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            color: var(--text-primary);
+            padding: 15px;
+            border-radius: 12px;
+            resize: none;
+            height: 60px;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            background: rgba(255, 255, 255, 0.06);
+            box-shadow: 0 0 0 2px var(--accent-glow);
+        }
+
+        button.send-btn {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 0 25px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        button.send-btn:hover {
+            background: #4f46e5;
+            box-shadow: 0 0 15px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        button.send-btn:active {
+            transform: translateY(1px);
+        }
+
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            padding: 15px 20px;
+            border-radius: 15px;
+            border-bottom-left-radius: 4px;
+            gap: 5px;
+        }
+
+        .typing-indicator.active {
+            display: flex;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: -0.32s; }
+        .dot:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1><div class="status-dot"></div> SmolLM2 Inference</h1>
+            <button class="settings-toggle" onclick="toggleSettings()">Parameters ⚙️</button>
+        </div>
+
+        <div class="settings-panel" id="settingsPanel">
+            <div class="setting-group">
+                <label><span>Temperature</span> <span id="tempVal">0.8</span></label>
+                <input type="range" id="temperature" min="0.0" max="2.0" step="0.1" value="0.8" oninput="document.getElementById('tempVal').innerText = this.value">
+            </div>
+            <div class="setting-group">
+                <label><span>Max Tokens</span> <span id="tokensVal">100</span></label>
+                <input type="range" id="max_tokens" min="10" max="500" step="10" value="100" oninput="document.getElementById('tokensVal').innerText = this.value">
+            </div>
+            <div class="setting-group">
+                <label><span>Top P</span> <span id="toppVal">0.95</span></label>
+                <input type="range" id="top_p" min="0.1" max="1.0" step="0.05" value="0.95" oninput="document.getElementById('toppVal').innerText = this.value">
+            </div>
+            <div class="setting-group">
+                <label><span>Top K</span> <span id="topkVal">50</span></label>
+                <input type="range" id="top_k" min="0" max="100" step="1" value="50" oninput="document.getElementById('topkVal').innerText = this.value">
+            </div>
+        </div>
+
+        <div class="chat-container" id="chatBox">
+            <div class="message bot">Hello! I am your custom trained SmolLM2 model. Enter a prompt below to generate text.</div>
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <textarea id="promptInput" placeholder="Enter your prompt here..." onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); generate(); }"></textarea>
+            <button class="send-btn" onclick="generate()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        function toggleSettings() {
+            const panel = document.getElementById('settingsPanel');
+            panel.classList.toggle('open');
+        }
+
+        function appendMessage(text, sender) {
+            const chatBox = document.getElementById('chatBox');
+            const indicator = document.getElementById('typingIndicator');
+            
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${sender}`;
+            
+            // Insert before the typing indicator
+            chatBox.insertBefore(msgDiv, indicator);
+            
+            if (sender === 'bot') {
+                // Typewriter effect for bot
+                let i = 0;
+                msgDiv.textContent = '';
+                const speed = 15; // ms per char
+                
+                function typeWriter() {
+                    if (i < text.length) {
+                        msgDiv.textContent += text.charAt(i);
+                        i++;
+                        chatBox.scrollTop = chatBox.scrollHeight;
+                        setTimeout(typeWriter, speed);
+                    }
+                }
+                typeWriter();
+            } else {
+                msgDiv.textContent = text;
+                chatBox.scrollTop = chatBox.scrollHeight;
+            }
+        }
+
+        async function generate() {
+            const input = document.getElementById('promptInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Get parameters
+            const temp = parseFloat(document.getElementById('temperature').value);
+            const maxTokens = parseInt(document.getElementById('max_tokens').value);
+            const topP = parseFloat(document.getElementById('top_p').value);
+            const topK = parseInt(document.getElementById('top_k').value);
+
+            // UI updates
+            input.value = '';
+            appendMessage(text, 'user');
+            
+            const indicator = document.getElementById('typingIndicator');
+            indicator.classList.add('active');
+            const chatBox = document.getElementById('chatBox');
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: text,
+                        temperature: temp,
+                        max_tokens: maxTokens,
+                        top_p: topP,
+                        top_k: topK
+                    })
+                });
+
+                const data = await response.json();
+                indicator.classList.remove('active');
+
+                if (response.ok) {
+                    appendMessage(data.text, 'bot');
+                } else {
+                    appendMessage('Error: ' + (data.error || 'Unknown error occurred'), 'bot');
+                }
+            } catch (error) {
+                indicator.classList.remove('active');
+                appendMessage('Error connecting to the server. Is app.py running?', 'bot');
+            }
+        }
+    </script>
+</body>
+</html>

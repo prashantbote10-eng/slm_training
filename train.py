@@ -137,8 +137,8 @@ def main():
     print("[2/6] Setting up streaming datasets...")
     streaming_dataset = StreamingDataset(tokenizer, seq_len=train_config.max_seq_len)
     # On CPU: no workers (avoids MemoryError), no pin_memory
-    # On GPU: 2 workers + pin_memory for fast data transfer
-    nw = 0 if on_cpu else 2
+    # On GPU: 1 worker (dataset.num_shards is 1) + pin_memory
+    nw = 0 if on_cpu else 1
     pm = not on_cpu
     train_dl = create_dataloader(streaming_dataset, train_config.micro_batch_size,
                                   split="train", num_workers=nw, pin_memory=pm)

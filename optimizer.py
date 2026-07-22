@@ -37,10 +37,11 @@ def configure_optimizer(
     # Use fused AdamW on CUDA for ~20% speedup.
     # IMPORTANT: fused=True is NOT supported on CPU — only pass it when on CUDA
     # and when the installed PyTorch version supports it (>=2.0).
+    import inspect
     use_fused = (
         device_type == "cuda"
         and hasattr(torch.optim, "AdamW")
-        and "fused" in torch.optim.AdamW.__init__.__doc__  # sanity: kwarg exists
+        and "fused" in inspect.signature(torch.optim.AdamW).parameters
     )
     extra_kwargs = {"fused": True} if use_fused else {}
     optimizer = torch.optim.AdamW(

@@ -47,7 +47,7 @@ class ModelConfig:
 class TrainConfig:
     # -- Device / Environment --
     device: str = "auto"                    # "auto" | "cuda" | "cpu"
-    compile_model: bool = True              # torch.compile (set False on CPU or older GPUs)
+    compile_model: bool = False             # torch.compile (set False on CPU, older GPUs, or Windows — Triton not supported)
     dtype: str = "bfloat16"                 # "bfloat16" | "float16" | "float32"
 
     # -- Output / Checkpointing --

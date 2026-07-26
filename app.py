@@ -11,25 +11,33 @@ from inference import generate
 model = None
 tokenizer = None
 device = "cpu"
+chat_mode = False  # True when using SFT checkpoint
 
 def load_latest_model():
-    global model, tokenizer, device
+    global model, tokenizer, device, chat_mode
     
-    # We prioritize the main output directory, then test_run
-    directories = ["out_smollm2_50m", "test_run"]
+    # Prioritize SFT checkpoint, then pretrained, then test_run
+    directories = [
+        ("out_smollm2_50m_sft", True),    # SFT model → chat_mode ON
+        ("out_smollm2_50m", False),        # Pretrained → chat_mode OFF
+        ("test_run", False),
+    ]
     ckpt_path = None
     
-    for d in directories:
+    for d, is_sft in directories:
         p = os.path.join(d, "ckpt_latest.pt")
         if os.path.exists(p):
             ckpt_path = p
+            chat_mode = is_sft
             break
             
     if not ckpt_path:
-        print("Warning: No checkpoint found in out_smollm2_50m or test_run. Model will not be loaded.")
+        print("Warning: No checkpoint found. Model will not be loaded.")
         return False
         
     print(f"Loading checkpoint from {ckpt_path} ...")
+    if chat_mode:
+        print("  -> SFT model detected: chat_mode=ON (ChatML template active)")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     checkpoint = torch.load(ckpt_path, map_location=device, weights_only=False)
     
@@ -91,7 +99,8 @@ class RequestHandler(SimpleHTTPRequestHandler):
                     temperature=temperature,
                     top_k=top_k,
                     top_p=top_p,
-                    device=device
+                    device=device,
+                    chat_mode=chat_mode,
                 )
                 
                 self.send_response(200)

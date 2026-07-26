@@ -14,6 +14,26 @@ from config import ModelConfig
 from tokenizer_wrapper import TokenizerWrapper
 
 
+# ChatML special token IDs (from SmolLM2 tokenizer)
+IM_START_ID = 1   # <|im_start|>
+IM_END_ID = 2     # <|im_end|>
+
+
+def _wrap_chat_prompt(prompt: str, tokenizer: TokenizerWrapper, system_prompt: str = "You are a helpful AI assistant.") -> list[int]:
+    """Wrap a user prompt in ChatML format for SFT model inference."""
+    # <|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n
+    ids = []
+    for role, content in [("system", system_prompt), ("user", prompt)]:
+        header = tokenizer.encode(f"{role}\n", add_special_tokens=False)
+        body = tokenizer.encode(content, add_special_tokens=False)
+        newline = tokenizer.encode("\n", add_special_tokens=False)
+        ids += [IM_START_ID] + header + body + [IM_END_ID] + newline
+    # Start assistant turn
+    assistant_header = tokenizer.encode("assistant\n", add_special_tokens=False)
+    ids += [IM_START_ID] + assistant_header
+    return ids
+
+
 def generate(
     model: SmolLM2,
     tokenizer: TokenizerWrapper,
@@ -23,12 +43,18 @@ def generate(
     top_k: int = 0,
     top_p: float = 1.0,
     device: str = "cpu",
+    chat_mode: bool = False,
 ) -> str:
-    """Generate text from a prompt using the model."""
+    """Generate text from a prompt. Use chat_mode=True for SFT models."""
     model.eval()
-    input_ids = torch.tensor(
-        [tokenizer.encode(prompt, add_special_tokens=True)], dtype=torch.long, device=device
-    )
+
+    if chat_mode:
+        token_ids = _wrap_chat_prompt(prompt, tokenizer)
+    else:
+        token_ids = tokenizer.encode(prompt, add_special_tokens=True)
+
+    input_ids = torch.tensor([token_ids], dtype=torch.long, device=device)
+    prompt_len = input_ids.shape[1]  # to extract only the response later
 
     max_seq_len = model.config.max_position_embeddings
 
@@ -69,11 +95,17 @@ def generate(
 
             input_ids = torch.cat([input_ids, next_token], dim=1)
 
-            # Stop on EOS
-            if next_token.item() == tokenizer.eos_token_id:
+            # Stop on EOS or <|im_end|>
+            tok_id = next_token.item()
+            if tok_id == tokenizer.eos_token_id or tok_id == IM_END_ID:
                 break
 
-    return tokenizer.decode(input_ids[0], skip_special_tokens=True)
+    if chat_mode:
+        # Return only the assistant's response (after the prompt)
+        response_ids = input_ids[0, prompt_len:]
+        return tokenizer.decode(response_ids, skip_special_tokens=True)
+    else:
+        return tokenizer.decode(input_ids[0], skip_special_tokens=True)
 
 
 def main():
